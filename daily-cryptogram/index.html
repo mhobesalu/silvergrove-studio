@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free Daily Cryptogram: a true story in secret code · Silvergrove Studio</title>
+<title>Decoded Daily: a free daily cryptogram true story · Silvergrove Studio</title>
 <meta name="description" content="A free daily cryptogram puzzle. Every day, crack a short true story about an inventor, explorer or everyday hero. No sign-up, no ads.">
 <link rel="canonical" href="https://mhobesalu.github.io/silvergrove-studio/daily-cryptogram/">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<meta property="og:title" content="Free Daily Cryptogram">
+<meta property="og:title" content="Decoded Daily: crack today's true story">
 <meta property="og:description" content="Crack today's true story in secret code. Free, no sign-up, no ads.">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Free Daily Cryptogram","description":"A free daily cryptogram puzzle: a short true story about a real person, written in a substitution cipher.","publisher":{"@type":"Organization","name":"Silvergrove Studio"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Decoded Daily","description":"A free daily cryptogram puzzle: a short true story about a real person, written in a substitution cipher.","publisher":{"@type":"Organization","name":"Silvergrove Studio"}}</script>
 <style>
 :root{--bg:#fdf6ef;--ink:#2a1e3f;--muted:#6f6780;--card:#fff;--line:#eadfd3;--tile:#f6ece2;--hl:#ffe3a3;--accent:#e8604c;--ok:#2f8a3e}
 *{box-sizing:border-box}
@@ -40,6 +40,8 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:6px 0 6px}
 .btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px;cursor:pointer;background:var(--ink);color:#fff;text-decoration:none;display:inline-block}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.hot{background:var(--accent)}
+.share{background:var(--tile);border-radius:14px;padding:12px 14px;margin:12px 0}
+.share pre{font:600 16px/1.45 inherit;font-family:inherit;white-space:pre-wrap;margin:0 0 10px}
 #msg{min-height:24px;margin-top:8px;font-weight:600}
 #done{display:none;margin-top:16px}
 #done h2{margin:0 0 6px;font-size:24px}
@@ -55,9 +57,9 @@ footer a{color:var(--muted)}
 <body>
 <header><a href="../">🌲 Silvergrove Studio</a></header>
 <main>
-<h1>Free Daily Cryptogram</h1>
-<p class="sub">Every day, one short true story in secret code. Each letter stands for another letter. Crack it to find out who it is about.</p>
-<div class="meta"><span id="date"></span><span>Puzzle #<b id="num"></b></span></div>
+<h1>Decoded Daily</h1>
+<p class="sub">The free daily cryptogram. Every day, one short true story in secret code, the same for everyone. Each letter stands for another letter. Crack it to find out who it is about.</p>
+<div class="meta"><span id="date"></span><span><span id="streak"></span> #<b id="num"></b> · ⏱ <b id="clock">0:00</b></span></div>
 <div class="card">
 <p class="teaser" id="teaser"></p>
 <div id="board" aria-label="Cryptogram"></div>
@@ -72,12 +74,14 @@ footer a{color:var(--muted)}
 <div id="done" class="card">
 <h2 id="doneTitle"></h2>
 <p id="doneText"></p>
-<p class="muted">That was chapter 1 of 5. Read what happened next in <b>Decoded: True Stories</b>: 142 true stories in secret code, 14 new every Friday. Free to try, no ads.</p>
+<div class="share"><pre id="shareText"></pre><button class="btn hot" id="shareBtn">Share your result</button> <span id="shareMsg" class="muted"></span></div>
+<p class="muted" id="next"></p>
+<p class="muted">That was chapter 1 of 5. Read what happened next in <b>Decoded: True Stories</b>: 150+ true stories in secret code, 14 new every Friday. Free to try, no ads.</p>
 <div class="stores">
 <a class="btn" href="https://apps.apple.com/app/id6837319908">App Store</a>
 <a class="btn" href="https://play.google.com/store/apps/details?id=ee.silgrowth.riddleruckus">Google Play</a>
 </div>
-<p class="muted" style="margin-top:14px">A new cryptogram appears here every day at midnight.</p>
+
 </div>
 
 <section>
@@ -116,8 +120,16 @@ const letters=[...new Set(plain.replace(/[^A-Z]/g,''))];
 const freq={}; for(const ch of plain) if(/[A-Z]/.test(ch)) freq[ch]=(freq[ch]||0)+1;
 const KEY='sgdc-'+dayN;
 let st; try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+let G; try{G=JSON.parse(localStorage.getItem('sgdc-stats'))}catch(e){} G=G||{last:null,streak:0,best:0,played:0};
+const saveG=()=>{try{localStorage.setItem('sgdc-stats',JSON.stringify(G))}catch(e){}};
+const curStreak=()=>(G.last===dayN||G.last===dayN-1)?G.streak:0;
+const showStreak=()=>{const n=curStreak();document.getElementById('streak').textContent=n>1?'🔥 '+n+' days ·':''};
+const fmt=ms=>{const t=Math.max(0,Math.round(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const elapsed=()=>st.t0?((st.solved?st.t1:Date.now())-st.t0):0;
+setInterval(()=>{document.getElementById('clock').textContent=fmt(elapsed())},1000);
 if(!st){const given=Object.keys(freq).sort((a,b)=>freq[b]-freq[a]).filter((c,i)=>i%3===1).slice(0,3); st={g:{},given,solved:false}; given.forEach(p=>st.g[enc[p]]=p);}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const save=()=>{if(!st.t0&&Object.keys(st.g).length>st.given.length)st.t0=Date.now();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+showStreak();
 let sel=null; const board=document.getElementById('board');
 function render(){
   board.innerHTML='';
@@ -156,7 +168,17 @@ document.getElementById('hint').onclick=()=>{ if(st.solved) return; let k=sel&&s
 document.getElementById('check').onclick=()=>{ const bad=Object.keys(st.g).filter(k=>enc[st.g[k]]!==k); st.bad=bad; render(); document.getElementById('msg').textContent= bad.length? bad.length+' letter'+(bad.length>1?'s are':' is')+' not right yet (shown in red).' : 'Everything so far is right. Keep going!'; };
 document.getElementById('clear').onclick=()=>{ const g={}; st.given.forEach(p=>g[enc[p]]=p); st.g=g; st.bad=null; save(); sel=firstOpen(); render(); document.getElementById('msg').textContent=''; };
 let shown=false;
-function finish(){ if(shown) return; shown=true; document.getElementById('msg').textContent='🎉 Solved!'; const d=document.getElementById('done'); d.style.display='block'; document.getElementById('doneTitle').textContent=S.e+' '+S.t; document.getElementById('doneText').textContent=S.c; }
+function finish(){ if(shown) return; shown=true;
+ if(!st.t1){st.t1=Date.now();if(!st.t0)st.t0=st.t1;save();}
+ if(G.last!==dayN){G.streak=(G.last===dayN-1?G.streak:0)+1;G.best=Math.max(G.best,G.streak);G.played=(G.played||0)+1;G.last=dayN;saveG();}
+ showStreak();document.getElementById('clock').textContent=fmt(elapsed());
+ const h=st.hints||0, n=Math.max(1,dayN+1), sk=curStreak();
+ const txt='Decoded Daily #'+n+' 🔓\n⏱ '+fmt(elapsed())+' · '+(h?'💡 '+h+' hint'+(h>1?'s':''):'no hints')+(sk>1?' · 🔥 '+sk+' days':'')+'\nCan you crack today\'s true story?\nhttps://mhobesalu.github.io/silvergrove-studio/daily-cryptogram/';
+ document.getElementById('shareText').textContent=txt;
+ document.getElementById('shareBtn').onclick=async()=>{const m=document.getElementById('shareMsg');
+  try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(txt);m.textContent='Copied. Paste it anywhere!'}catch(e){m.textContent='Select the text above and copy it.'}};
+ const tick=()=>{const d=new Date(),mid=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);const s=Math.floor((mid-d)/1000);document.getElementById('next').textContent='Next story in '+Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m.'};tick();setInterval(tick,30000); document.getElementById('msg').textContent='🎉 Solved!'; const d=document.getElementById('done'); d.style.display='block'; document.getElementById('doneTitle').textContent=S.e+' '+S.t; document.getElementById('doneText').textContent=S.c; }
 sel=firstOpen(); render();
 })();
 </script>
